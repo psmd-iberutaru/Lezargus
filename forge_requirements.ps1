@@ -3,6 +3,8 @@
 # This forge script builds installs the needed requirements for all of 
 # other forge scripts in Lezargus.
 
+Write-Host "Igniting Forge Requirements"
+
 # We stop if there is an error.
 $ErrorActionPreference = "Stop"
 
@@ -26,3 +28,5 @@ if (-not ($MajorVersion -ge 3 -and $MinorVersion -ge 14)) {
 # Python hatch can allow us to bootstrap everything else.
 python -m ensurepip
 pip install hatch
+
+Write-Host "Extinguishing Forge Requirements"

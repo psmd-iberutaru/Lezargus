@@ -17,6 +17,9 @@ if TYPE_CHECKING:
 
 import numpy as np
 import scipy.interpolate
+import specutils
+import specutils.manipulation
+
 
 import lezargus
 from lezargus.library import logging
@@ -586,6 +589,61 @@ class Spline1DInterpolate(Generic1DInterpolate):
             method="makima",
             extrapolate=True,
         )
+        return interpolator
+
+
+class FluxConserve1DInterpolate(Generic1DInterpolate):
+    """Flux conserving interpolation.
+
+    We interpolate using a flux conserving methodology. This function is best
+    used as a resample interpolator as opposed to a more true interpolator
+    like cubic-splines.
+    """
+
+    @staticmethod
+    def _interpolator_generator(
+        x: hint.NDArray,
+        v: hint.NDArray,
+    ) -> hint.Callable[[hint.NDArray], hint.NDArray]:
+        """Generate flux conserving resample/interpolator.
+
+        This is a wrapper around the Specutils version.
+
+        Parameters
+        ----------
+        x : ndarray
+            The input data fed to the flux conserving resample or interpolator.
+        v : ndarray
+            The output data fed to the flux conserving resample or interpolator.
+
+        Returns
+        -------
+        interpolator : Callable
+            The flux conserving resample or interpolator.
+
+        """
+        # The Specutils FluxConservingResampler requires a specific data 
+        # structure. We package it and then unpack the results to send.
+
+        # Packaging as a spectrum. We don't actually need units, but, 
+        # Specutils does. It should not matter, but we are keeping to the 
+        # convention just in case.
+        wave_si_unit = lezargus.library.conversion.parse_astropy_unit(unit_input="m")
+        flux_si_unit = lezargus.library.conversion.parse_astropy_unit(unit_input="W m^-2 m^-1")
+        base_mock_spectrum = specutils.Spectrum(flux = v * flux_si_unit, spectral_axis=wave_si_unit*wave_si_unit)
+
+        # We interpolate based on the base mock spectrum.
+        def interpolator(input_: hint.NDArray) -> hint.NDArray:
+            """Flux conserving interpolator."""
+            # Packaging the input as a spectral axis.
+            input_mock_wavelength = input_ * wave_si_unit
+            # Computing the resampling.
+            resampler = specutils.manipulation.FluxConservingResampler(extrapolation_treatment="zero_fill")
+            fluxcon_resample = resampler(base_mock_spectrum, input_mock_wavelength)
+            # Extracting the resample into a regular array for output.
+            output = np.array(fluxcon_resample.flux.value, dtype=input_.dtype)
+            return output
+
         return interpolator
 
 

@@ -1221,6 +1221,7 @@ class SpectreSimulator:  # pylint: disable=too-many-public-methods
             arclamp_spectrum = raw_arclamp_spectrum_si.interpolate_spectrum(
                 wavelength=reference_state.wavelength,
                 extrapolate=False,
+                interpolation_method=lezargus.library.interpolate.FluxConserve1DInterpolate,
             )
             # Issue 66: replace NaN with 0 as is causes trouble at the
             #           slice extraction step. Eventually we don't
@@ -1338,6 +1339,7 @@ class SpectreSimulator:  # pylint: disable=too-many-public-methods
         window_transmission = lezargus.data.SPECTRE_EFFICIENCY_WINDOW
         window_transmission_spectrum = window_transmission.interpolate_spectrum(
             wavelength=previous_state.wavelength,
+            interpolation_method=lezargus.library.interpolate.Spline1DInterpolate,
         )
         # And, broadcasting the emission spectra to allow us to apply it
         # to the previous state.
@@ -1492,11 +1494,13 @@ class SpectreSimulator:  # pylint: disable=too-many-public-methods
         collimator_transmission_spectrum = (
             collimator_transmission.interpolate_spectrum(
                 wavelength=previous_state.wavelength,
+                interpolation_method=lezargus.library.interpolate.Spline1DInterpolate
             )
         )
         camera_transmission = lezargus.data.SPECTRE_EFFICIENCY_CAMERA
         camera_transmission_spectrum = camera_transmission.interpolate_spectrum(
             wavelength=previous_state.wavelength,
+            interpolation_method=lezargus.library.interpolate.Spline1DInterpolate
         )
         foreoptics_transmission_spectrum = (
             collimator_transmission_spectrum * camera_transmission_spectrum
@@ -1538,6 +1542,7 @@ class SpectreSimulator:  # pylint: disable=too-many-public-methods
         slicer_transmission = lezargus.data.SPECTRE_EFFICIENCY_IMAGE_SLICER
         slicer_transmission_spectrum = slicer_transmission.interpolate_spectrum(
             wavelength=previous_state.wavelength,
+            interpolation_method=lezargus.library.interpolate.Spline1DInterpolate
         )
         # And, broadcasting the emission spectra to allow us to apply it
         # to the previous state.
@@ -1774,6 +1779,7 @@ class SpectreSimulator:  # pylint: disable=too-many-public-methods
         pupil_mirror_transmission_spectrum = (
             pupil_mirror_transmission.interpolate_spectrum(
                 wavelength=previous_state[0].wavelength,
+                interpolation_method=lezargus.library.interpolate.Spline1DInterpolate
             )
         )
         # And, broadcasting the emission spectra to allow us to apply it
@@ -1870,6 +1876,7 @@ class SpectreSimulator:  # pylint: disable=too-many-public-methods
         dichroic_transmission_spectrum = (
             dichroic_transmission.interpolate_spectrum(
                 wavelength=previous_state[0].wavelength,
+                interpolation_method=lezargus.library.interpolate.Spline1DInterpolate
             )
         )
         # And, broadcasting the emission spectra to allow us to apply it
@@ -1936,6 +1943,7 @@ class SpectreSimulator:  # pylint: disable=too-many-public-methods
         trirelay_transmission_spectrum = (
             trirelay_transmission.interpolate_spectrum(
                 wavelength=previous_state[0].wavelength,
+                interpolation_method=lezargus.library.interpolate.Spline1DInterpolate
             )
         )
 
@@ -2014,6 +2022,7 @@ class SpectreSimulator:  # pylint: disable=too-many-public-methods
         double_prism_transmission_spectrum = (
             double_prism_transmission.interpolate_spectrum(
                 wavelength=previous_state[0].wavelength,
+                interpolation_method=lezargus.library.interpolate.Spline1DInterpolate
             )
         )
 
@@ -2078,6 +2087,7 @@ class SpectreSimulator:  # pylint: disable=too-many-public-methods
         # Interpolating it to the wavelength grid.
         fold_transmission_spectrum = fold_transmission.interpolate_spectrum(
             wavelength=previous_state[0].wavelength,
+            interpolation_method=lezargus.library.interpolate.Spline1DInterpolate
         )
 
         # And, broadcasting the emission spectra to allow us to apply it

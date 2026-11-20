@@ -376,7 +376,7 @@ class LezargusSpectrum(LezargusContainerArithmetic):
         extrapolate: bool = False,
         skip_mask: bool = True,
         skip_flags: bool = True,
-        interpolation_method: hint.Generic1DInterpolate | None = None,
+        interpolation_method: type[hint.Generic1DInterpolate] | None = None,
     ) -> tuple[
         hint.NDArray,
         hint.NDArray,
@@ -466,15 +466,8 @@ class LezargusSpectrum(LezargusContainerArithmetic):
         # If we want to conserve the flux in this interpolation, then we
         # cannot use the standard interpolation function.
         if interpolation_method is None:
-            logging.error(
-                error_type=logging.ToDoError,
-                message=(
-                    "Flux conserving interpolation is needed to be"
-                    " implemented; defaulting to Linear."
-                ),
-            )
             using_interpolation = (
-                lezargus.library.interpolate.Linear1DInterpolate
+                lezargus.library.interpolate.FluxConserve1DInterpolate
             )
         elif isinstance(
             interpolation_method,
@@ -548,7 +541,7 @@ class LezargusSpectrum(LezargusContainerArithmetic):
         extrapolate: bool = False,
         skip_mask: bool = True,
         skip_flags: bool = True,
-        interpolation_method: hint.Generic1DInterpolate | None = None,
+        interpolation_method: type[hint.Generic1DInterpolate] | None = None,
     ) -> hint.LezargusSpectrum:
         """Interpolation calling function for spectrum.
 

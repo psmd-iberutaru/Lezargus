@@ -6,6 +6,8 @@
 # testing and development purposes. A complete distribution-ready build is 
 # invoked using `forge_lezargus.ps1`.
 
+Write-Host "Igniting Forge DevBuild"
+
 # We need to make sure have the right requirements.
 ./forge_requirements.ps1
 
@@ -23,3 +25,4 @@ $wheel_file = $glob.FullName
 # Installing
 pip install $wheel_file
 
+Write-Host "Extinguishing Forge DevBuild"

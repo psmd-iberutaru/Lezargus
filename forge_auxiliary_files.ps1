@@ -4,6 +4,8 @@
 # As most of the files are generated using Jupyter Notebooks, we just 
 # run each of the note books.
 
+Write-Host "Igniting Forge Auxiliary Files"
+
 # We stop if we encounter an error.
 $ErrorActionPreference = "Stop"
 
@@ -57,3 +59,5 @@ Remove-Item "./*.nbconvert.ipynb" -Recurse -Force
 
 # And going back to the main directory.
 Set-Location ".."
+
+Write-Host "Extinguishing Forge Auxiliary Files"

@@ -6,6 +6,8 @@
 # In order for us to build the documentation, we need to build the software
 # itself first. This is because of the traversal of the apidoc.
 
+Write-Host "Igniting Forge Documentation"
+
 # Building the Lezargus software.
 ./forge_lezargus.ps1
 
@@ -36,3 +38,5 @@ else {
     # Building the LaTeX documentation.
     sphinx-build -M latexpdf ./docs/source/ ./docs/build/latex/
 }
+
+Write-Host "Extinguishing Forge Documentation"
