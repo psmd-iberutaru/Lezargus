@@ -20,7 +20,6 @@ import scipy.interpolate
 import specutils
 import specutils.manipulation
 
-
 import lezargus
 from lezargus.library import logging
 
@@ -622,15 +621,25 @@ class FluxConserve1DInterpolate(Generic1DInterpolate):
             The flux conserving resample or interpolator.
 
         """
-        # The Specutils FluxConservingResampler requires a specific data 
+        # The Specutils FluxConservingResampler requires a specific data
         # structure. We package it and then unpack the results to send.
 
-        # Packaging as a spectrum. We don't actually need units, but, 
-        # Specutils does. It should not matter, but we are keeping to the 
+        # Packaging as a spectrum. We don't actually need units, but,
+        # Specutils does. It should not matter, but we are keeping to the
         # convention just in case.
-        wave_si_unit = lezargus.library.conversion.parse_astropy_unit(unit_input="m")
-        flux_si_unit = lezargus.library.conversion.parse_astropy_unit(unit_input="W m^-2 m^-1")
-        base_mock_spectrum = specutils.Spectrum(flux = v * flux_si_unit, spectral_axis=wave_si_unit*wave_si_unit)
+        wave_si_unit = lezargus.library.conversion.parse_astropy_unit(
+            unit_input="m",
+        )
+        flux_si_unit = lezargus.library.conversion.parse_astropy_unit(
+            unit_input="W m^-2 m^-1",
+        )
+        # And assigning it...
+        mock_wave = x * wave_si_unit
+        mock_flux = v * flux_si_unit
+        base_mock_spectrum = specutils.Spectrum(
+            flux=mock_flux,
+            spectral_axis=mock_wave,
+        )
 
         # We interpolate based on the base mock spectrum.
         def interpolator(input_: hint.NDArray) -> hint.NDArray:
@@ -638,8 +647,13 @@ class FluxConserve1DInterpolate(Generic1DInterpolate):
             # Packaging the input as a spectral axis.
             input_mock_wavelength = input_ * wave_si_unit
             # Computing the resampling.
-            resampler = specutils.manipulation.FluxConservingResampler(extrapolation_treatment="zero_fill")
-            fluxcon_resample = resampler(base_mock_spectrum, input_mock_wavelength)
+            resampler = specutils.manipulation.FluxConservingResampler(
+                extrapolation_treatment="zero_fill",
+            )
+            fluxcon_resample = resampler(
+                base_mock_spectrum,
+                input_mock_wavelength,
+            )
             # Extracting the resample into a regular array for output.
             output = np.array(fluxcon_resample.flux.value, dtype=input_.dtype)
             return output

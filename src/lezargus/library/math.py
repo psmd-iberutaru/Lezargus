@@ -695,12 +695,12 @@ def weighted_quantile_mean(
     return mean_value, mean_uncertainty
 
 
-def median(
+def weighted_median(
     values: hint.NDArray,
     uncertainties: hint.NDArray | None = None,
     weights: hint.NDArray | None = None,
 ) -> tuple[float, float]:
-    """Calculate the median and uncertainty.
+    """Calculate the weighted median and uncertainty.
 
     See :ref:`technical-uncertainty-median` for more information on the
     general median.
@@ -713,7 +713,7 @@ def median(
         The uncertainties in the values. If None, we default to no uncertainty.
     weights : ndarray, default = None
         The weights for the given values for the median of. If None, we
-        assume equal weights. This is only used for uncertainty propagation.
+        assume equal weights.
 
     Returns
     -------
@@ -729,18 +729,36 @@ def median(
     )
     weights = np.ones_like(values) if weights is None else weights
 
-    # Calculating the median.
-    median_value = float(np.median(values))
+    # Normalize the weights.
+    norm_weights = normalize_weights(weights=weights)
 
-    # The uncertainty propagation on the median.
-    logging.error(
-        error_type=logging.ToDoError,
-        message="Uncertainty propagation on medians.",
-    )
-    median_uncertainty = 0
+    # To handle weighted medians, they need to be sorted.
+    sort_index = np.argsort(values)
+    values_sort = values[sort_index]
+    weights_sort = norm_weights[sort_index]
+
+    # The cutoff is given as half the cumulative distribution.
+    cumsum_weight = np.cumsum(weights_sort)
+    cutoff = np.sum(weights_sort) / 2
+
+    # We find the median just past the cutoff.
+    median_index = np.flatnonzero(cutoff <= cumsum_weight)[0]
+
+    # If the cutoff is exactly half of the distribution, (such if the number 
+    # of elements are even for equal weight), then we interpolate it and 
+    # the next.
+    if np.isclose(cumsum_weight[median_index], cutoff):
+        # It is close, averaging.
+        median_value = (values_sort[median_index] + values_sort[median_index + 1]) / 2
+    else:
+        median_value = values_sort[median_index]
+
+    # We compute the error propagation similar to the mean; computing it based
+    # on the variance. We assume no covariance for convince.
+    median_uncertainty = np.sqrt(np.sum((uncertainties * norm_weights) ** 2))
 
     # All done.
-    return median_value, median_uncertainty
+    return float(median_value), median_uncertainty
 
 
 def nan_median(
