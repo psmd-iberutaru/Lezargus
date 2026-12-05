@@ -57,6 +57,12 @@ class TargetSimulator:
     simulates atmospheric effects. If not provided by
     py:meth:`add_atmosphere`, this defaults to None."""
 
+    _location: tuple | str | None = None
+    """Where the spectra, as a point source, is placed spatially, in
+    units of pixel location. A string instruction can be provided.
+    This attribute is only saved if the target was made by extending a point
+    source; otherwise, this is None."""
+
     use_cache: bool = True
     """If True, we cache calculated values so that they do not need to
     be calculated every time when not needed. If False, caches are never
@@ -150,8 +156,6 @@ class TargetSimulator:
         spectral_scale : float
             The spectral scale of the simulated spectra, as a resolution,
             in wavelength separation (in meters) per pixel.
-
-
         **kwargs : Any
             Additional keyword arguments passed to the py:meth:`from_spectrum`
             function which does the heavy lifting.
@@ -310,6 +314,8 @@ class TargetSimulator:
 
         # We save the target spectrum in the event it is needed.
         target_instance.target_spectrum = spectrum
+        # Along with the location.
+        target_instance._location = location
         return target_instance
 
     @classmethod
@@ -381,7 +387,7 @@ class TargetSimulator:
         line_sigma : NDArray, default = None
             List of the Gaussian sigma width of the emission lines to be added
             to the target spectrum. Units are the same as the target spectrum
-            wavelength(typically meters). If None, we assume
+            wavelength (typically meters). If None, we assume
             `line_equivalent_width` was provided instead as either must be
             provided.
         line_equivalent_width : NDArray, default = None
@@ -450,10 +456,6 @@ class TargetSimulator:
             # rectangle of amplitude height to equal the area of the spectral
             # line. We ignore the sign as amplitude takes care of emission or
             # absorption description.
-            logging.error(
-                error_type=logging.ToDoError,
-                message="Double check math, add to documentation.",
-            )
             _two_pi = 2 * np.pi
             _sigma_squared = (1 / _two_pi) * (
                 line_equivalent_width / line_amplitude_ratio
@@ -489,6 +491,7 @@ class TargetSimulator:
             # trash.
             continuum_estimate, __, __, __ = target_spectrum.interpolate(
                 wavelength=wave_dex,
+                interpolation_method=lezargus.library.interpolate.Linear1DInterpolate,
             )
             # Gaussian amplitude derived from the ratio.
             amplitude_dex = amprat_dex * continuum_estimate
@@ -515,6 +518,24 @@ class TargetSimulator:
         updating_spectrum = copy.deepcopy(target_spectrum)
         updating_spectrum.data = target_new_lines_flux
         self.target_spectrum = updating_spectrum
+        # And updating the target cube itself with the new data.
+        # We assume that background space is dark, so a zero fill value.
+        background_data = 0
+        background_uncertainty = 0
+        # The old specifications are built in to the old target cube and the 
+        # spectrum.
+        target_cube_shape = self.target.data.shape
+        target_location = self._location if self._location is not None else "center"
+        broadcast_cube = (
+            lezargus.library.container.functionality.broadcast_spectrum_to_cube(
+                input_spectrum=updating_spectrum,
+                shape=target_cube_shape,
+                location=target_location,
+                fill_value=background_data,
+                fill_uncertainty=background_uncertainty,
+            )
+        )
+        self.target = broadcast_cube
 
         # All done.
         return
