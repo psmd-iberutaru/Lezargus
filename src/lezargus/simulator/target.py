@@ -52,16 +52,16 @@ class TargetSimulator:
     target cube was made by extending a point source, making the cube from a
     Spectrum; otherwise, this is None."""
 
-    atmosphere: hint.AtmosphereSimulator | None = None
-    """The atmosphere simulator which describes and
-    simulates atmospheric effects. If not provided by
-    py:meth:`add_atmosphere`, this defaults to None."""
-
-    _location: tuple | str | None = None
+    location: tuple | str | None = None
     """Where the spectra, as a point source, is placed spatially, in
     units of pixel location. A string instruction can be provided.
     This attribute is only saved if the target was made by extending a point
     source; otherwise, this is None."""
+
+    atmosphere: hint.AtmosphereSimulator | None = None
+    """The atmosphere simulator which describes and
+    simulates atmospheric effects. If not provided by
+    py:meth:`add_atmosphere`, this defaults to None."""
 
     use_cache: bool = True
     """If True, we cache calculated values so that they do not need to
@@ -315,7 +315,7 @@ class TargetSimulator:
         # We save the target spectrum in the event it is needed.
         target_instance.target_spectrum = spectrum
         # Along with the location.
-        target_instance._location = location
+        target_instance.location = location
         return target_instance
 
     @classmethod
@@ -478,6 +478,7 @@ class TargetSimulator:
 
         # We add each of the gaussian emission/absorption lines one at a time.
         # There is likely not enough where this becomes the bottle neck.
+        target_base_wavelength = target_spectrum.wavelength
         target_base_flux = np.copy(target_spectrum.data)
         for wave_dex, amprat_dex, sigma_dex, sign_dex in zip(
             gaussian_line_center,
@@ -488,13 +489,43 @@ class TargetSimulator:
         ):
             # Defining the Gaussian.
             # Estimating the continuum, but we do not need all of the other
-            # trash.
-            continuum_estimate, __, __, __ = target_spectrum.interpolate(
-                wavelength=wave_dex,
-                interpolation_method=lezargus.library.interpolate.Linear1DInterpolate,
-            )
-            # Gaussian amplitude derived from the ratio.
-            amplitude_dex = amprat_dex * continuum_estimate
+            # trash. We can only estimate the continuum if the central
+            # wavelength is within our spectral range.
+            if (
+                wave_dex <= target_base_wavelength.min()
+                or wave_dex >= target_base_wavelength.max()
+            ):
+                # The wavelength is outside our wavelength range,
+                # we cannot estimate its amplitude.
+                logging.warning(
+                    warning_type=logging.InputWarning,
+                    message=(
+                        f"Spectral line at {wave_dex} exceeds target wavelength"
+                        f" limits {target_base_wavelength.min()} to"
+                        f" {target_base_wavelength.max()}."
+                    ),
+                )
+                # We set it to zero. This basically means we are skipping it.
+                logging.warning(
+                    warning_type=logging.AlgorithmWarning,
+                    message=(
+                        f"Amplitude for spectral line {wave_dex} cannot be"
+                        " determined; setting to 0 to skip."
+                    ),
+                )
+                continuum_estimate = 0
+                amplitude_dex = 0
+            # Estimating by interpolating the spectrum.
+            else:
+                # The wavelength is within our spectral range. We should be
+                # able to estimate the continuum.
+                continuum_estimate, __, __, __ = target_spectrum.interpolate(
+                    wavelength=wave_dex,
+                    interpolation_method=lezargus.library.interpolate.Linear1DInterpolate,
+                )
+                # Gaussian amplitude derived from the ratio.
+                amplitude_dex = amprat_dex * continuum_estimate
+
             # And the other param...
             gaussian_function = astropy.modeling.models.Gaussian1D(
                 amplitude=amplitude_dex,
@@ -522,10 +553,12 @@ class TargetSimulator:
         # We assume that background space is dark, so a zero fill value.
         background_data = 0
         background_uncertainty = 0
-        # The old specifications are built in to the old target cube and the 
+        # The old specifications are built in to the old target cube and the
         # spectrum.
         target_cube_shape = self.target.data.shape
-        target_location = self._location if self._location is not None else "center"
+        target_location = (
+            self.location if self.location is not None else "center"
+        )
         broadcast_cube = (
             lezargus.library.container.functionality.broadcast_spectrum_to_cube(
                 input_spectrum=updating_spectrum,
