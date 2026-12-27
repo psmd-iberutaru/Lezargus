@@ -109,7 +109,7 @@ class LezargusImage(LezargusContainerArithmetic):
         # parts of Lezargus.
         if wavelength is not None:
             try:
-                set_wavelength = np.array(wavelength).item()
+                set_wavelength = np.array(wavelength).reshape(1)
             except TypeError as error:
                 logging.critical(
                     critical_type=logging.InputError,
