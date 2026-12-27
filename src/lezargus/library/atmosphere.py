@@ -21,6 +21,8 @@ import numpy as np
 import lezargus
 from lezargus.library import logging
 
+_AIRMASS_SPLICE_START_DEG = 75
+
 
 def airmass(zenith_angle: float | hint.NDArray) -> float | hint.NDArray:
     """Calculate the airmass from the zenith angle.
@@ -41,7 +43,7 @@ def airmass(zenith_angle: float | hint.NDArray) -> float | hint.NDArray:
 
     """
     # The bounds of the spline region.
-    low_spline_deg = 75
+    low_spline_deg = _AIRMASS_SPLICE_START_DEG
     high_spline_deg = 80
 
     # For the Kasten Young 1989 equation, we need the zenith angle in degrees.
@@ -65,13 +67,59 @@ def airmass(zenith_angle: float | hint.NDArray) -> float | hint.NDArray:
     )
     kasten_young_weights = (
         zenith_angle_degree[splice_index] - low_spline_deg
-    ) / 5.0
+    ) / (high_spline_deg - low_spline_deg)
     secant_weights = 1 - kasten_young_weights
     airmass_value[splice_index] = (
         secant_airmass[splice_index] * secant_weights
     ) + (kasten_young_airmass[splice_index] * kasten_young_weights)
     # All done.
     return airmass_value
+
+
+def zenith_angle_from_airmass(
+    airmass_value: float | hint.NDArray,
+) -> float | hint.NDArray:
+    """Invert the hybrid airmass model from the zenith to the horizon.
+
+    Parameters
+    ----------
+    airmass_value : float or ndarray
+        The dimensionless airmass calculated by :func:`airmass`.
+
+    Returns
+    -------
+    angle : float or ndarray
+        The zenith angle in radians. Airmasses outside the model's range
+        from one to the horizon airmass give NaN.
+
+    """
+    values = np.asarray(airmass_value, dtype=float)
+    angle = np.full(values.shape, np.nan)
+    # Invert the plane-parallel region analytically.
+    splice_start = np.deg2rad(_AIRMASS_SPLICE_START_DEG)
+    splice_airmass = airmass(zenith_angle=splice_start)
+    secant = (values >= 1) & (values <= splice_airmass)
+    angle[secant] = np.arccos(1 / values[secant])
+
+    # The blend and the Kasten-Young model are both monotone. Bisect the
+    # original function so that both sides of the splice stay consistent.
+    horizon = np.pi / 2
+    low_elevation = (values > splice_airmass) & (
+        values <= airmass(zenith_angle=horizon)
+    )
+    if np.any(low_elevation):
+        targets = values[low_elevation]
+        lower = np.full_like(targets, splice_start)
+        upper = np.full_like(targets, horizon)
+        # 48 halvings of 15 degrees give a bracket narrower than 1e-15 rad.
+        for _ in range(48):
+            middle = (lower + upper) / 2
+            below = airmass(zenith_angle=middle) < targets
+            lower = np.where(below, middle, lower)
+            upper = np.where(below, upper, middle)
+        angle[low_elevation] = (lower + upper) / 2
+
+    return angle.item() if angle.ndim == 0 else angle
 
 
 def index_of_refraction_ideal_air(wavelength: hint.NDArray) -> hint.NDArray:
